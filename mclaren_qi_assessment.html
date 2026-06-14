@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>McLaren QI Assessment</title>
+<style>
+:root { --blue:#123f6d; --light:#f6f8fb; --line:#d9e1ea; --good:#e8f5ee; --bad:#fdecec; }
+body { font-family: Arial, sans-serif; margin:0; background:var(--light); color:#1c2733; }
+.container { max-width:1000px; margin:0 auto; padding:24px; }
+.card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:22px; margin:16px 0; box-shadow:0 2px 7px rgba(0,0,0,.05); }
+h1,h2,h3 { color:var(--blue); }
+.grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:14px; }
+label { font-weight:700; display:block; margin-bottom:6px; }
+input, select { width:100%; padding:10px; border:1px solid #b9c5d3; border-radius:8px; font-size:15px; box-sizing:border-box; }
+button { background:var(--blue); color:white; border:0; padding:12px 16px; border-radius:10px; font-size:16px; cursor:pointer; margin:8px 8px 8px 0; }
+button.secondary { background:#516477; }
+button:hover { filter:brightness(.95); }
+.note { background:#eef6ff; border-left:4px solid var(--blue); padding:12px; border-radius:8px; }
+.question { border-top:1px solid var(--line); padding-top:16px; margin-top:18px; }
+.choice { display:block; font-weight:400; padding:7px 0; }
+.choice input { width:auto; margin-right:8px; }
+.likert { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; margin-top:10px; }
+th,td { border:1px solid var(--line); padding:8px; text-align:left; vertical-align:top; }
+th { background:#eff3f7; }
+.center { text-align:center; }
+.hidden { display:none !important; }
+.result-ok { background:var(--good); padding:10px; border-radius:8px; }
+.result-bad { background:var(--bad); padding:10px; border-radius:8px; }
+#certificate { border:10px solid var(--blue); padding:36px; text-align:center; background:white; }
+.cert-name { font-size:30px; font-weight:bold; margin:24px 0; }
+.small { font-size:13px; color:#5b6570; }
+@media print { body { background:white; } .no-print { display:none !important; } .card { box-shadow:none; border:0; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1>McLaren Quality Improvement Assessment</h1>
+    <p>This module begins with a Quality Improvement self-assessment survey, followed by a scored QI Bootcamp Parts 1-4 pretest.</p>
+    <p class="note"><strong>Instructions:</strong> Complete all demographic fields, the survey, and all quiz questions. After submission, your score and answer key will display. Your response will be submitted to the configured Google Sheet.</p>
+  </div>
+
+  <form id="assessmentForm">
+    <div class="card">
+      <h2>Participant Information</h2>
+      <div class="grid">
+        <div><label for="firstName">First name</label><input id="firstName" name="firstName" required></div>
+        <div><label for="lastName">Last name</label><input id="lastName" name="lastName" required></div>
+        <div><label for="degree">Degree</label><select id="degree" name="degree" required><option value="">Select...</option><option>DO</option><option>MD</option><option>MBBS</option><option>Other</option></select></div>
+        <div><label for="medicalSchool">Medical school</label><input id="medicalSchool" name="medicalSchool" required></div>
+        <div><label for="hospital">Hospital</label><select id="hospital" name="hospital" required></select></div>
+        <div><label for="trainingCategory">Training category</label><select id="trainingCategory" name="trainingCategory" required><option value="">Select...</option><option>Residency</option><option>Fellowship</option><option>Other</option></select></div>
+        <div><label for="program">Residency/Fellowship/Program</label><select id="program" name="program" required><option value="">Select training category first...</option></select></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Domain III: Quality Improvement - Tier 1 Graduation Questionnaire</h2>
+      <p><strong>Directions:</strong> Please rate the extent to which you agree with each statement.</p>
+      <p class="small">Scale: 1 = Strongly disagree | 2 = Disagree | 3 = Neutral / unsure | 4 = Agree | 5 = Strongly agree</p>
+      <div id="surveyBlock"></div>
+    </div>
+
+    <div class="card">
+      <h2>QI Bootcamp Parts 1-4 Combined Pretest</h2>
+      <p><strong>Directions:</strong> Choose the single best answer for each question.</p>
+      <div id="quizBlock"></div>
+      <button type="submit">Submit assessment</button>
+    </div>
+  </form>
+
+  <div id="results" class="card hidden"></div>
+</div>
+
+<form id="sheetPostForm" method="POST" target="hidden_iframe" style="display:none;"><input type="hidden" name="payload" id="payloadField"></form>
+<iframe name="hidden_iframe" id="hidden_iframe" style="display:none;"></iframe>
+
+<script>
+const CENTRAL_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyv93RDIOrxYdHnaCH3hNAZTkpCjQYvTCc4G4g1sVj7wQcOgsfT6c_AQ3uuKviQKw70qg/exec'; // Paste deployed Apps Script Web App URL here.
+const DATA = {"survey": [{"id": "s1", "area": "QI terminology, methods, and value", "text": "Upon graduation from medical school, I can describe common quality improvement terminology, methods, and the value of QI in clinical practice."}, {"id": "s2", "area": "Participation in QI initiatives", "text": "Upon graduation from medical school, I have participated in ongoing quality improvement initiatives in my local clinical or learning environment."}, {"id": "s3", "area": "Foundational QI tools and measures", "text": "Upon graduation from medical school, I can distinguish foundational QI tools, such as flow charts, process maps, and fishbone diagrams, and explain how process, outcome, and balancing measures inform QI efforts."}, {"id": "s4", "area": "Evidence-based guidelines and standards", "text": "Upon graduation from medical school, I can recognize and explain the importance of using evidence-based guidelines and standards to guide clinical decision-making and practice."}, {"id": "s5", "area": "Health care delivery, organization, and financing", "text": "Upon graduation from medical school, I can describe basic principles of health care delivery, organization, and financing, including private health insurance and federal health programs."}, {"id": "s6", "area": "Resource stewardship and cost-conscious care", "text": "Upon graduation from medical school, I can articulate the ethical importance of stewarding resources and practicing cost-conscious care, including how clinical decisions may affect whether patients can afford care."}, {"id": "s7", "area": "Ethics of QI", "text": "Upon graduation from medical school, I can describe ethical principles that govern quality improvement, including confidentiality of patient information and the role of the institutional review board."}, {"id": "s8", "area": "Quality measurement and gaps in care", "text": "Upon graduation from medical school, I can recognize differences between local quality measurement data and best practices to identify gaps and opportunities for improvement."}, {"id": "s9", "area": "Practice data and performance gaps", "text": "Upon graduation from medical school, I can describe practice data metrics typically monitored for clinical providers, explain how this data can be obtained and identify factors that contribute to gaps between expected and actual performance."}], "questions": [{"part": "Part 1 - Foundations of Quality Improvement", "q": "A clinic notices long patient wait times. What is the best first step for a QI team?", "choices": {"A": "Tell staff to work faster", "B": "Define the problem using data and clarify the current process", "C": "Purchase new scheduling software", "D": "Ask leadership to discipline late team members"}, "answer": "B"}, {"part": "Part 1 - Foundations of Quality Improvement", "q": "Which statement best distinguishes quality improvement from traditional problem solving?", "choices": {"A": "QI relies mainly on expert opinion", "B": "QI focuses on blaming the person closest to the error", "C": "QI tests changes in systems using data over time", "D": "QI avoids measurement because healthcare is too complex"}, "answer": "C"}, {"part": "Part 1 - Foundations of Quality Improvement", "q": "A team says, "Medication delays happen because nurses are not paying attention." What QI concept is missing?", "choices": {"A": "Systems thinking", "B": "Budget analysis", "C": "Individual accountability only", "D": "Benchmarking"}, "answer": "A"}, {"part": "Part 1 - Foundations of Quality Improvement", "q": "Which aim statement is strongest for a QI project?", "choices": {"A": "Improve discharge efficiency", "B": "Make the discharge process better soon", "C": "Reduce average discharge order-to-departure time from 180 to 120 minutes by June 30", "D": "Encourage residents to discharge patients earlier"}, "answer": "C"}, {"part": "Part 1 - Foundations of Quality Improvement", "q": "Why is measurement over time important in QI?", "choices": {"A": "It proves that all variation is bad", "B": "It helps teams see whether a change is associated with real improvement", "C": "It replaces the need to understand the process", "D": "It ensures every project will succeed"}, "answer": "B"}, {"part": "Part 2 - The IHI Model for Improvement and PDSA", "q": "Which set of questions best represents the three core questions of the IHI Model for Improvement?", "choices": {"A": "What is the budget? Who is responsible? When is the deadline?", "B": "What are we trying to accomplish? How will we know that a change is an improvement? What changes can we make that will result in improvement?", "C": "What is the diagnosis? What is the treatment? What is the prognosis?", "D": "What went wrong? Who is at fault? How do we discipline them?"}, "answer": "B"}, {"part": "Part 2 - The IHI Model for Improvement and PDSA", "q": "A well-written AIM statement should primarily specify:", "choices": {"A": "The names of every team member involved", "B": "A general intention to do better over time", "C": "How good, by when, and for whom — in specific, measurable, time-bound terms", "D": "The statistical test that will be used to analyze results"}, "answer": "C"}, {"part": "Part 2 - The IHI Model for Improvement and PDSA", "q": "In the PDSA cycle, the "Study" phase is best described as:", "choices": {"A": "Implementing the change permanently across the organization", "B": "Comparing what actually happened to what was predicted, then learning from the difference", "C": "Assigning blame for any results that fall short", "D": "Drafting the initial problem statement"}, "answer": "B"}, {"part": "Part 2 - The IHI Model for Improvement and PDSA", "q": "A balancing measure is used to:", "choices": {"A": "Confirm the project stays under budget", "B": "Detect unintended consequences elsewhere in the system caused by the change", "C": "Measure the ultimate outcome for patients", "D": "Verify that staff completed required training"}, "answer": "B"}, {"part": "Part 2 - The IHI Model for Improvement and PDSA", "q": "How does measurement for improvement typically differ from measurement for research?", "choices": {"A": "Improvement uses just enough data gathered over time to guide change, rather than a single pre/post comparison designed to prove a hypothesis", "B": "Improvement requires a larger sample size than research", "C": "Improvement avoids measurement altogether", "D": "Research uses ongoing, real-time data while improvement uses one final measurement"}, "answer": "A"}, {"part": "Part 3 - Structured Problem-Solving", "q": "The Seven Steps Method begins by defining a problem as:", "choices": {"A": "Whoever on the team is most responsible for the error", "B": "The gap between current performance and desired performance", "C": "The solution the team has already decided to implement", "D": "A request from leadership to reduce costs"}, "answer": "B"}, {"part": "Part 3 - Structured Problem-Solving", "q": "A run chart shows a single point far outside the usual pattern, signaling a specific identifiable event. This is best described as:", "choices": {"A": "Common-cause variation", "B": "Special-cause variation", "C": "A balancing measure", "D": "A standardized process"}, "answer": "B"}, {"part": "Part 3 - Structured Problem-Solving", "q": "Which tool is most appropriate for identifying the "vital few" causes that account for most of a problem?", "choices": {"A": "Pareto chart", "B": "Flowchart", "C": "Scatter plot", "D": "Check sheet"}, "answer": "A"}, {"part": "Part 3 - Structured Problem-Solving", "q": "Before implementing a solution, the Seven Steps Method emphasizes that the team should first:", "choices": {"A": "Standardize the change across the whole organization", "B": "Verify the suspected root cause with data", "C": "Expand the project scope to address every related issue", "D": "Assign blame for the original problem"}, "answer": "B"}, {"part": "Part 3 - Structured Problem-Solving", "q": "After a tested improvement succeeds, the team locks in the gain by transitioning from PDSA to:", "choices": {"A": "A one-time fix with no follow-up", "B": "SDCA (Standardize-Do-Check-Act) cycles", "C": "A research study with a control group", "D": "Abandoning measurement to save time"}, "answer": "B"}, {"part": "Part 4 - Leadership, Sustainability, and System Integration", "q": "The Science of Improvement is best described as the interaction of:", "choices": {"A": "Budget, staffing, scheduling, and supplies", "B": "Systems, variation, knowledge, and psychology", "C": "Diagnosis, treatment, prognosis, and follow-up", "D": "Research, regulation, billing, and coding"}, "answer": "B"}, {"part": "Part 4 - Leadership, Sustainability, and System Integration", "q": "A logic model is primarily used in a QI project to:", "choices": {"A": "Replace the need for measurement", "B": "Link resources and activities to process, outcome, and impact, aligning the project with institutional goals", "C": "Determine which staff member is at fault", "D": "Calculate the statistical significance of results"}, "answer": "B"}, {"part": "Part 4 - Leadership, Sustainability, and System Integration", "q": "Which framework explicitly aligns resident quality improvement work with patient safety, supervision, professionalism, and well-being in the clinical learning environment?", "choices": {"A": "CLER (Clinical Learning Environment Review)", "B": "The Pareto principle", "C": "The Five Whys", "D": "A run chart"}, "answer": "A"}, {"part": "Part 4 - Leadership, Sustainability, and System Integration", "q": "A key distinction between quality improvement and human-subjects research is that QI:", "choices": {"A": "Never uses data", "B": "Aims to improve local care and processes rather than primarily to generate generalizable knowledge", "C": "Is exempt from all ethical considerations", "D": "Always requires a randomized control group"}, "answer": "B"}, {"part": "Part 4 - Leadership, Sustainability, and System Integration", "q": "Positioning QI as scholarly activity means interns are expected to:", "choices": {"A": "Keep results private to avoid scrutiny", "B": "Design, implement, evaluate, and disseminate their improvement work", "C": "Avoid leadership involvement", "D": "Limit projects to a single PDSA cycle"}, "answer": "B"}], "residencies": ["General Surgery", "Internal Medicine", "Anesthesiology", "Emergency Medicine", "Otolaryngology", "Family Medicine", "Obstetrics and Gynecology", "Orthopedic Surgery", "Podiatry", "Radiology", "Transitional Year", "Urology"], "fellowships": ["Cardiovascular Disease", "Clinical Health Psychology", "Interventional Cardiology", "Breast Surgical Oncology", "Family Medicine Surgical Obstetrics", "Gastroenterology", "Hematology Oncology", "Minimally Invasive Surgery", "Pulmonary Critical Care", "Vascular Surgery"], "hospitals": ["McLaren Flint", "McLaren Oakland", "McLaren Macomb", "McLaren Greater Lansing", "McLaren Bay", "McLaren Port Huron", "McLaren Northern", "McLaren Central"]};
+const SCALE = {1:"Strongly disagree",2:"Disagree",3:"Neutral / unsure",4:"Agree",5:"Strongly agree"};
+let latestSubmission = null;
+
+function fillSelect(select, items, placeholder) {
+  select.innerHTML = `<option value="">${placeholder}</option>` + items.map(x => `<option>${x}</option>`).join('');
+}
+
+function initDemographics() {
+  fillSelect(document.getElementById('hospital'), DATA.hospitals, 'Select hospital...');
+  document.getElementById('trainingCategory').addEventListener('change', function() {
+    const program = document.getElementById('program');
+    if (this.value === 'Residency') fillSelect(program, DATA.residencies, 'Select residency...');
+    else if (this.value === 'Fellowship') fillSelect(program, DATA.fellowships, 'Select fellowship...');
+    else if (this.value === 'Other') program.innerHTML = '<option value="Other">Other</option>';
+    else program.innerHTML = '<option value="">Select training category first...</option>';
+  });
+}
+
+function renderSurvey() {
+  const rows = DATA.survey.map((item, idx) => {
+    const radios = [1,2,3,4,5].map(v => `<td class="center"><input type="radio" name="${item.id}" value="${v}" required aria-label="${v}"></td>`).join('');
+    return `<tr><td>${idx+1}</td><td><strong>${item.area}</strong><br>${item.text}</td>${radios}</tr>`;
+  }).join('');
+  document.getElementById('surveyBlock').innerHTML = `<div class="likert"><table><thead><tr><th>#</th><th>Questionnaire Item</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function renderQuiz() {
+  let lastPart = '';
+  document.getElementById('quizBlock').innerHTML = DATA.questions.map((q, i) => {
+    const partHeader = q.part !== lastPart ? `<h3>${q.part}</h3>` : '';
+    lastPart = q.part;
+    const choices = Object.entries(q.choices).map(([k,v]) => `<label class="choice"><input type="radio" name="q${i+1}" value="${k}" required> <strong>${k}.</strong> ${v}</label>`).join('');
+    return `${partHeader}<div class="question"><p><strong>${i+1}. ${q.q}</strong></p>${choices}</div>`;
+  }).join('');
+}
+
+function collectData() {
+  const fd = new FormData(document.getElementById('assessmentForm'));
+  const surveyResponses = {};
+  DATA.survey.forEach((s, i) => surveyResponses[`Survey ${i+1} - ${s.area}`] = fd.get(s.id) || '');
+  const quizResponses = {};
+  let correct = 0;
+  DATA.questions.forEach((q, i) => {
+    const ans = fd.get(`q${i+1}`) || '';
+    quizResponses[`Q${i+1} selected`] = ans;
+    quizResponses[`Q${i+1} correct`] = q.answer;
+    quizResponses[`Q${i+1} result`] = ans === q.answer ? 'Correct' : 'Incorrect';
+    if (ans === q.answer) correct++;
+  });
+  const avgSurvey = DATA.survey.reduce((sum,s) => sum + Number(fd.get(s.id) || 0), 0) / DATA.survey.length;
+  return {
+    timestamp: new Date().toISOString(),
+    firstName: fd.get('firstName'), lastName: fd.get('lastName'), degree: fd.get('degree'),
+    medicalSchool: fd.get('medicalSchool'), hospital: fd.get('hospital'), trainingCategory: fd.get('trainingCategory'), program: fd.get('program'),
+    surveyAverage: avgSurvey.toFixed(2), score: correct, total: DATA.questions.length, percent: Math.round(correct/DATA.questions.length*100),
+    ...surveyResponses, ...quizResponses
+  };
+}
+
+function sendToSheet(payload) {
+  const status = document.getElementById('sheetStatus');
+  if (!CENTRAL_ENDPOINT) { status.textContent = 'Google Sheet endpoint not configured yet.'; return; }
+  try {
+    const f = document.getElementById('sheetPostForm');
+    f.action = CENTRAL_ENDPOINT;
+    document.getElementById('payloadField').value = JSON.stringify(payload);
+    f.submit();
+    status.textContent = 'Submitted to Google Sheet endpoint. Check the Sheet to confirm the row was added.';
+  } catch(e) { status.textContent = 'Google Sheet submission failed: ' + e.message; }
+}
+
+function showResults(payload) {
+  const review = DATA.questions.map((q,i) => {
+    const selected = payload[`Q${i+1} selected`];
+    const ok = selected === q.answer;
+    return `<div class="${ok?'result-ok':'result-bad'}"><strong>${i+1}. ${q.q}</strong><br>Your answer: ${selected}. ${q.choices[selected] || ''}<br>Correct answer: ${q.answer}. ${q.choices[q.answer]}</div>`;
+  }).join('<br>');
+  document.getElementById('assessmentForm').classList.add('hidden');
+  document.getElementById('results').classList.remove('hidden');
+  document.getElementById('results').innerHTML = `<h2>Assessment Complete</h2>
+  <h3>Score: ${payload.score} / ${payload.total} (${payload.percent}%)</h3>
+  <p><strong>Survey average:</strong> ${payload.surveyAverage} / 5</p>
+  <p id="sheetStatus" class="note">Preparing Google Sheet submission...</p>
+  <div class="no-print"><button onclick="printAnswers()">Download/print PDF of questions and answers</button><button onclick="viewCertificate()">View and print certificate</button></div>
+  <h3>Answer Review</h3>${review}`;
+  sendToSheet(payload);
+}
+
+function printAnswers() { window.print(); }
+function viewCertificate() {
+  const p = latestSubmission;
+  const w = window.open('', '_blank');
+  w.document.write(`<!DOCTYPE html><html><head><title>Certificate of Completion</title><style>body{font-family:Arial;margin:40px}#cert{border:10px solid #123f6d;padding:50px;text-align:center}h1{color:#123f6d;font-size:40px}.name{font-size:32px;font-weight:bold;margin:30px}button{padding:12px 16px;background:#123f6d;color:white;border:0;border-radius:8px}@media print{button{display:none}}</style></head><body><div id="cert"><h1>Certificate of Completion</h1><p>This certifies that</p><div class="name">${p.firstName} ${p.lastName}</div><p>has completed the McLaren Quality Improvement Assessment.</p><p><strong>Score:</strong> ${p.score} / ${p.total} (${p.percent}%)</p><p><strong>Date:</strong> ${new Date().toLocaleDateString()}</p><p>McLaren Graduate Medical Education</p></div><p style="text-align:center"><button onclick="window.print()">Print certificate</button></p></body></html>`);
+  w.document.close();
+}
+
+document.getElementById('assessmentForm').addEventListener('submit', function(e) { e.preventDefault(); latestSubmission = collectData(); showResults(latestSubmission); });
+initDemographics(); renderSurvey(); renderQuiz();
+</script>
+</body>
+</html>
